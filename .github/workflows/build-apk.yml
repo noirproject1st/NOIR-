@@ -50,6 +50,9 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      - name: Ensure Gradle wrapper is executable
+        run: chmod +x gradlew
+
       - name: Create temporary debug keystore
         run: |
           set -euo pipefail
@@ -72,65 +75,107 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US" \
               -keyalg RSA \
               -keysize 2048 \
-              -validity 10000 >/dev/null
+              -validity 10000
           fi
           if [ ! -f "./debug.keystore" ] || [ ! -s "./debug.keystore" ]; then
             echo "Error: Failed to verify ./debug.keystore after creation." >&2
             exit 1
           fi
 
-      - name: Accept Android SDK licenses
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses and install required packages
         run: |
           set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "Using SDK_ROOT=$SDK_ROOT"
-          if [ -d "$SDK_ROOT" ]; then
-            if [ ! -w "$SDK_ROOT" ] \
-              || { [ -d "$SDK_ROOT/licenses" ] && [ ! -w "$SDK_ROOT/licenses" ]; } \
-              || { [ -d "$SDK_ROOT/platforms" ] && [ ! -w "$SDK_ROOT/platforms" ]; } \
-              || { [ -d "$SDK_ROOT/build-tools" ] && [ ! -w "$SDK_ROOT/build-tools" ]; }; then
-              if command -v sudo >/dev/null 2>&1; then
-                sudo chown -R "$(id -u):$(id -g)" "$SDK_ROOT" || true
-              fi
-            fi
-            if [ -w "$SDK_ROOT" ]; then
-              mkdir -p "$SDK_ROOT/licenses"
-              for hash in 24333f8a63b6825ea9c5514f83c2829b004d1fee 8933bad161af4178b1185d1a37fbf41ea5269c55 d56f5187479451eabf01fb78af6dfcb131a6481e; do
-                if [ ! -f "$SDK_ROOT/licenses/android-sdk-license" ] || ! grep -qx "$hash" "$SDK_ROOT/licenses/android-sdk-license"; then
-                  printf "\n%s\n" "$hash" >> "$SDK_ROOT/licenses/android-sdk-license"
-                fi
-              done
-              for hash in 84831b9409646a918e30573bab4c9c91346d8abd 504667f4c0de7af1a06de9f4b1727b84351f2910; do
-                if [ ! -f "$SDK_ROOT/licenses/android-sdk-preview-license" ] || ! grep -qx "$hash" "$SDK_ROOT/licenses/android-sdk-preview-license"; then
-                  printf "\n%s\n" "$hash" >> "$SDK_ROOT/licenses/android-sdk-preview-license"
-                fi
-              done
-              SDKMANAGER=""
-              if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
-                SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-              else
-                SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | head -n 1 || true)"
-                if [ -z "$SDKMANAGER" ]; then
-                  SDKMANAGER="$(command -v sdkmanager || true)"
-                fi
-              fi
-              echo "Detected sdkmanager: ${SDKMANAGER:-none}"
-              if [ -n "$SDKMANAGER" ]; then
-                { yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses || true
-                { yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-36.1" "build-tools;36.0.0" || true
-              fi
-              ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools" || true
-              echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-              echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-            else
-              echo "::warning::Android SDK root $SDK_ROOT is not writable; skipping license write."
-            fi
-          else
-            echo "::warning::Android SDK directory $SDK_ROOT not found."
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          echo "Using SDK_ROOT=${SDK_ROOT:-unset}"
+          if [ -z "$SDK_ROOT" ] || [ ! -d "$SDK_ROOT" ]; then
+            echo "Error: Android SDK root directory was not configured or does not exist." >&2
+            exit 1
           fi
 
+          if [ ! -w "$SDK_ROOT" ] \
+            || { [ -d "$SDK_ROOT/licenses" ] && [ ! -w "$SDK_ROOT/licenses" ]; } \
+            || { [ -d "$SDK_ROOT/platforms" ] && [ ! -w "$SDK_ROOT/platforms" ]; } \
+            || { [ -d "$SDK_ROOT/build-tools" ] && [ ! -w "$SDK_ROOT/build-tools" ]; }; then
+            if command -v sudo >/dev/null 2>&1; then
+              sudo chown -R "$(id -u):$(id -g)" "$SDK_ROOT"
+            fi
+          fi
+
+          if [ ! -w "$SDK_ROOT" ]; then
+            echo "Error: Android SDK root $SDK_ROOT is not writable." >&2
+            exit 1
+          fi
+
+          mkdir -p "$SDK_ROOT/licenses"
+          for hash in 24333f8a63b6825ea9c5514f83c2829b004d1fee 8933bad161af4178b1185d1a37fbf41ea5269c55 d56f5187479451eabf01fb78af6dfcb131a6481e; do
+            if [ ! -f "$SDK_ROOT/licenses/android-sdk-license" ] || ! grep -qx "$hash" "$SDK_ROOT/licenses/android-sdk-license"; then
+              printf "\n%s\n" "$hash" >> "$SDK_ROOT/licenses/android-sdk-license"
+            fi
+          done
+          for hash in 84831b9409646a918e30573bab4c9c91346d8abd 504667f4c0de7af1a06de9f4b1727b84351f2910; do
+            if [ ! -f "$SDK_ROOT/licenses/android-sdk-preview-license" ] || ! grep -qx "$hash" "$SDK_ROOT/licenses/android-sdk-preview-license"; then
+              printf "\n%s\n" "$hash" >> "$SDK_ROOT/licenses/android-sdk-preview-license"
+            fi
+          done
+
+          SDKMANAGER=""
+          if command -v sdkmanager >/dev/null 2>&1; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          elif [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | head -n 1 || true)"
+          fi
+
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "Error: Android sdkmanager executable not found under $SDK_ROOT or PATH." >&2
+            exit 1
+          fi
+          echo "Detected sdkmanager: $SDKMANAGER"
+
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          LIC_RC=${PIPESTATUS[1]}
+          set -o pipefail
+          if [ "$LIC_RC" -ne 0 ]; then
+            echo "Error: sdkmanager --licenses failed with exit code $LIC_RC." >&2
+            exit "$LIC_RC"
+          fi
+
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
+          INSTALL_RC=${PIPESTATUS[1]}
+          set -o pipefail
+          if [ "$INSTALL_RC" -ne 0 ]; then
+            echo "Error: sdkmanager --install failed with exit code $INSTALL_RC." >&2
+            exit "$INSTALL_RC"
+          fi
+
+          if [ ! -f "$SDK_ROOT/platforms/android-36.1/android.jar" ]; then
+            echo "Error: Expected SDK platform android-36.1/android.jar not found in $SDK_ROOT/platforms." >&2
+            ls -la "$SDK_ROOT/platforms" || true
+            exit 1
+          fi
+          if [ ! -d "$SDK_ROOT/build-tools/36.0.0" ]; then
+            echo "Error: Expected SDK build-tools 36.0.0 not found in $SDK_ROOT/build-tools." >&2
+            ls -la "$SDK_ROOT/build-tools" || true
+            exit 1
+          fi
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
       - name: Build debug APK
-        run: gradle :app:assembleDebug --stacktrace --no-daemon --console=plain
+        run: >
+          gradle :app:assembleDebug
+          --stacktrace
+          --no-daemon
+          --console=plain
+          -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          -Dorg.gradle.workers.max=2
 
       - name: Verify APK
         run: |
