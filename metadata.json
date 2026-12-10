@@ -1,0 +1,6 @@
+{
+  "name": "𝗡Ø𝗜𝗥 🏴",
+  "description": "All-in-one Liquid Glass Android media ecosystem featuring Music, Photos, Videos, Files, encrypted Secure Vault, and Gemini-powered media intelligence.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

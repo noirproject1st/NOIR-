@@ -1,0 +1,123 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSyncedPlaylist(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 300)) &&
+             data.trackTitles is list && data.trackTitles.size() <= 100 &&
+             (data.trackTitles.size() == 0 || data.trackTitles[0] is string) &&
+             data.smart is bool &&
+             (!('ruleSummary' in data) || (data.ruleSummary is string && data.ruleSummary.size() <= 200)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSyncedBookmark(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.mediaType in ['MUSIC', 'PHOTO', 'VIDEO', 'FILE'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.uriOrPath is string && data.uriOrPath.size() >= 1 && data.uriOrPath.size() <= 500 &&
+             data.timestampMs is int && data.timestampMs >= 0 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+             data.collectionTag is string && data.collectionTag.size() >= 1 && data.collectionTag.size() <= 60 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSyncedPreferences(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.languageCode in ['en', 'bn'] &&
+             data.themeMode in ['DARK', 'LIGHT', 'SYSTEM'] &&
+             data.accentKey is string && data.accentKey.size() >= 1 && data.accentKey.size() <= 50 &&
+             data.glassIntensity is number && data.glassIntensity >= 0.0 && data.glassIntensity <= 1.0 &&
+             data.navIconsOnly is bool &&
+             data.experienceProfile in ['PREMIUM', 'MINIMAL', 'PERFORMANCE', 'BATTERY_SAVER', 'CREATOR', 'PRIVACY'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/playlists/{playlistId} {
+      allow get: if isOwner(userId) && isValidId(playlistId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(playlistId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'trackTitles', 'smart', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'description', 'trackTitles', 'smart', 'ruleSummary', 'createdAt', 'updatedAt']) &&
+                       isValidSyncedPlaylist(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(playlistId) &&
+                       isValidSyncedPlaylist(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'trackTitles', 'smart', 'ruleSummary', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(playlistId);
+    }
+
+    match /users/{userId}/bookmarks/{bookmarkId} {
+      allow get: if isOwner(userId) && isValidId(bookmarkId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(bookmarkId) &&
+                       incoming().keys().hasAll(['userId', 'mediaType', 'title', 'uriOrPath', 'timestampMs', 'collectionTag', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'mediaType', 'title', 'uriOrPath', 'timestampMs', 'note', 'collectionTag', 'createdAt', 'updatedAt']) &&
+                       isValidSyncedBookmark(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(bookmarkId) &&
+                       isValidSyncedBookmark(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['mediaType', 'title', 'uriOrPath', 'timestampMs', 'note', 'collectionTag', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(bookmarkId);
+    }
+
+    match /users/{userId}/preferences/{prefId} {
+      allow get: if isOwner(userId) && prefId == 'profile';
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       prefId == 'profile' &&
+                       incoming().keys().hasAll(['userId', 'languageCode', 'themeMode', 'accentKey', 'glassIntensity', 'navIconsOnly', 'experienceProfile', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'languageCode', 'themeMode', 'accentKey', 'glassIntensity', 'navIconsOnly', 'experienceProfile', 'createdAt', 'updatedAt']) &&
+                       isValidSyncedPreferences(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       prefId == 'profile' &&
+                       isValidSyncedPreferences(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['languageCode', 'themeMode', 'accentKey', 'glassIntensity', 'navIconsOnly', 'experienceProfile', 'updatedAt']);
+      allow delete: if isOwner(userId) && prefId == 'profile';
+    }
+  }
+}

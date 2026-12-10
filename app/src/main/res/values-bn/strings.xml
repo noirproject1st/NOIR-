@@ -1,0 +1,56 @@
+<resources>
+    <string name="app_name">𝗡Ø𝗜𝗥 🏴</string>
+    <string name="widget_noir_media_name">নয়ার মিডিয়া প্লেয়ার</string>
+
+    <!-- Primary 4 Tabs -->
+    <string name="tab_music">সংগীত</string>
+    <string name="tab_photos">ছবি</string>
+    <string name="tab_videos">ভিডিও</string>
+    <string name="tab_files">ফাইল</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_tagline">একটি অ্যাপ। চারটি মডিউল। সম্পূর্ণ মিডিয়া ইকোসিস্টেম।</string>
+    <string name="onboarding_subtitle">অফলাইন-ফার্স্ট লিকুইড গ্লাস অডিও স্টুডিও, গ্যালারি, ৪কে ভিডিও প্লেয়ার, এনক্রিপ্টেড ভল্ট এবং জেমিনি এআই।</string>
+    <string name="onboarding_get_started">নয়ার শুরু করুন</string>
+    <string name="onboarding_skip">এড়িয়ে যান</string>
+    <string name="onboarding_next">পরবর্তী</string>
+
+    <!-- Common Actions -->
+    <string name="action_search">খুঁজুন</string>
+    <string name="action_settings">সেটিংস</string>
+    <string name="action_scan">মিডিয়া স্ক্যান</string>
+    <string name="action_share">শেয়ার</string>
+    <string name="action_delete">মুছুন</string>
+    <string name="action_restore">পুনরুদ্ধার</string>
+    <string name="action_cancel">বাতিল</string>
+    <string name="action_save">সংরক্ষণ</string>
+    <string name="action_export">এক্সপোর্ট</string>
+    <string name="action_close">বন্ধ</string>
+    <string name="action_confirm">নিশ্চিত করুন</string>
+    <string name="action_unlock">আনলক</string>
+
+    <!-- Secondary Hub Destinations -->
+    <string name="hub_ai_assistant">নয়ার এআই সহায়ক</string>
+    <string name="hub_vault">সুরক্ষিত ভল্ট</string>
+    <string name="hub_recycle_bin">রিসাইকেল বিন</string>
+    <string name="hub_downloads">ডাউনলোড ম্যানেজার</string>
+    <string name="hub_dashboard">মিডিয়া ড্যাশবোর্ড</string>
+    <string name="hub_bookmarks">বুকমার্ক</string>
+    <string name="hub_quick_controls">কুইক কন্ট্রোল</string>
+    <string name="hub_cloud_sync">ক্রস-ডিভাইস সিঙ্ক</string>
+    <string name="hub_backup">ব্যাকআপ ও রিস্টোর</string>
+    <string name="hub_privacy">প্রাইভেসি গার্ডিয়ান</string>
+    <string name="hub_personalization">পার্সোনালাইজেশন স্টুডিও</string>
+
+    <!-- Permissions -->
+    <string name="permission_media_title">মিডিয়া লাইব্রেরি অনুমতি</string>
+    <string name="permission_media_rationale">অফলাইনে আপনার সংগীত, ছবি ও ভিডিও স্ক্যান করতে অনুমতি দিন অথবা সিস্টেম পিকার ব্যবহার করুন।</string>
+    <string name="permission_grant">অনুমতি দিন</string>
+    <string name="permission_use_picker">সিস্টেম পিকার</string>
+
+    <!-- Empty & Error States -->
+    <string name="empty_music">কোনো অডিও পাওয়া যায়নি। রিস্ক্যান করুন অথবা সিস্টেম পিকার থেকে ফাইল যোগ করুন।</string>
+    <string name="empty_photos">কোনো ছবি পাওয়া যায়নি। গ্যালারি অনুমতি দিন অথবা ফটো পিকার ব্যবহার করুন।</string>
+    <string name="empty_videos">কোনো ভিডিও পাওয়া যায়নি। রিস্ক্যান করুন অথবা ভিডিও খুলুন।</string>
+    <string name="empty_files">এই ফোল্ডারে কোনো ফাইল নেই। SAF ফোল্ডার পিকার দিয়ে স্টোরেজ খুলুন।</string>
+</resources>

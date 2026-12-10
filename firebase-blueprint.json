@@ -1,0 +1,68 @@
+{
+  "entities": {
+    "SyncedPlaylist": {
+      "title": "SyncedPlaylist",
+      "description": "User playlist metadata optionally synced across devices",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of owner" },
+        "name": { "type": "string", "description": "Playlist display name (1..100 chars)" },
+        "description": { "type": "string", "description": "Optional playlist description (0..300 chars)" },
+        "trackTitles": { "type": "array", "description": "Bounded list of track display identifiers (max 100)" },
+        "smart": { "type": "boolean", "description": "Whether playlist is rule-generated" },
+        "ruleSummary": { "type": "string", "description": "Optional smart rule descriptor" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "name", "trackTitles", "smart", "createdAt", "updatedAt"]
+    },
+    "SyncedBookmark": {
+      "title": "SyncedBookmark",
+      "description": "Universal media bookmark optionally synced across devices",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of owner" },
+        "mediaType": { "type": "string", "enum": ["MUSIC", "PHOTO", "VIDEO", "FILE"] },
+        "title": { "type": "string", "description": "Media title (1..150 chars)" },
+        "uriOrPath": { "type": "string", "description": "Media URI or relative path reference (1..500 chars)" },
+        "timestampMs": { "type": "integer", "description": "Playback timestamp in milliseconds (>= 0)" },
+        "note": { "type": "string", "description": "Optional bookmark note (0..500 chars)" },
+        "collectionTag": { "type": "string", "description": "Collection or tag name (1..60 chars)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "mediaType", "title", "uriOrPath", "timestampMs", "collectionTag", "createdAt", "updatedAt"]
+    },
+    "SyncedPreferences": {
+      "title": "SyncedPreferences",
+      "description": "User personalization and theme settings synced across devices",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of owner" },
+        "languageCode": { "type": "string", "enum": ["en", "bn"] },
+        "themeMode": { "type": "string", "enum": ["DARK", "LIGHT", "SYSTEM"] },
+        "accentKey": { "type": "string", "description": "Selected accent theme key" },
+        "glassIntensity": { "type": "number", "description": "Liquid Glass intensity 0.0..1.0" },
+        "navIconsOnly": { "type": "boolean", "description": "Whether bottom bar hides labels" },
+        "experienceProfile": { "type": "string", "enum": ["PREMIUM", "MINIMAL", "PERFORMANCE", "BATTERY_SAVER", "CREATOR", "PRIVACY"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "languageCode", "themeMode", "accentKey", "glassIntensity", "navIconsOnly", "experienceProfile", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/SyncedPlaylist" },
+      "description": "User-owned playlist metadata for optional cloud sync"
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/SyncedBookmark" },
+      "description": "User-owned universal media bookmarks for optional cloud sync"
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/SyncedPreferences" },
+      "description": "User-owned personalization preferences document (profile)"
+    }
+  }
+}

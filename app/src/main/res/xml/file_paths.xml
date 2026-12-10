@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path name="noir_internal_files" path="." />
+    <cache-path name="noir_cache_files" path="." />
+    <external-files-path name="noir_external_files" path="." />
+    <external-cache-path name="noir_external_cache" path="." />
+</paths>
