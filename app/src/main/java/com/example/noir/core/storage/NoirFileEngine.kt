@@ -113,8 +113,23 @@ class NoirFileEngine(private val context: Context) {
 
     suspend fun renameFile(file: File, newName: String): Result<File> = withContext(Dispatchers.IO) {
         try {
-            val dest = File(file.parentFile ?: return@withContext Result.failure(IllegalStateException("No parent")), newName.trim())
-            if (dest.exists()) return@withContext Result.failure(IllegalStateException("Target name already exists"))
+            val trimmed = newName.trim()
+            if (trimmed.isEmpty()) return@withContext Result.failure(IllegalArgumentException("Name cannot be empty"))
+            val parent = file.parentFile ?: return@withContext Result.failure(IllegalStateException("No parent"))
+            val dest = File(parent, trimmed)
+            if (dest.absolutePath == file.absolutePath) return@withContext Result.success(file)
+            val sameCaseInsensitive = dest.canonicalPath.equals(file.canonicalPath, ignoreCase = true)
+            if (dest.exists() && !sameCaseInsensitive) {
+                return@withContext Result.failure(IllegalStateException("Target name already exists"))
+            }
+            if (sameCaseInsensitive && dest.exists()) {
+                val temp = uniqueFile(parent, ".noir_tmp_${System.currentTimeMillis()}_$trimmed")
+                if (file.renameTo(temp) && temp.renameTo(dest)) {
+                    return@withContext Result.success(dest)
+                }
+                if (temp.exists() && !file.exists()) temp.renameTo(file)
+                return@withContext Result.failure(SecurityException("Rename denied by Android Scoped Storage"))
+            }
             if (file.renameTo(dest)) Result.success(dest)
             else Result.failure(SecurityException("Rename denied by Android Scoped Storage"))
         } catch (e: Exception) {
@@ -199,14 +214,17 @@ class NoirFileEngine(private val context: Context) {
         withContext(Dispatchers.IO) {
             try {
                 if (!destDir.exists()) destDir.mkdirs()
-                val canonicalDest = destDir.canonicalPath
+                val canonicalDest = destDir.canonicalPath.let {
+                    if (it.endsWith(File.separator)) it else it + File.separator
+                }
                 var count = 0
                 ZipInputStream(BufferedInputStream(FileInputStream(zipFile))).use { zis ->
                     var entry: ZipEntry? = zis.nextEntry
                     while (entry != null) {
                         val outFile = File(destDir, entry.name)
                         // Zip-slip path traversal guard
-                        if (!outFile.canonicalPath.startsWith(canonicalDest)) {
+                        val canonicalOut = outFile.canonicalPath
+                        if (canonicalOut != destDir.canonicalPath && !canonicalOut.startsWith(canonicalDest)) {
                             throw SecurityException("Blocked unsafe zip entry path: ${entry.name}")
                         }
                         if (entry.isDirectory) {
@@ -232,17 +250,30 @@ class NoirFileEngine(private val context: Context) {
     suspend fun createZipArchive(sourceFiles: List<File>, outputZip: File): Result<File> =
         withContext(Dispatchers.IO) {
             try {
-                outputZip.parentFile?.mkdirs()
-                ZipOutputStream(BufferedOutputStream(FileOutputStream(outputZip))).use { zos ->
+                val parent = outputZip.parentFile ?: getAppWorkspaceDir("Archives")
+                if (!parent.exists()) parent.mkdirs()
+                val targetZip = if (outputZip.exists()) uniqueFile(parent, outputZip.name) else outputZip
+                val usedEntryNames = mutableSetOf<String>()
+                ZipOutputStream(BufferedOutputStream(FileOutputStream(targetZip))).use { zos ->
                     sourceFiles.filter { it.exists() }.forEach { file ->
                         if (file.isFile) {
-                            zos.putNextEntry(ZipEntry(file.name))
+                            var entryName = file.name
+                            if (!usedEntryNames.add(entryName)) {
+                                val base = file.nameWithoutExtension
+                                val ext = file.extension
+                                var idx = 1
+                                while (!usedEntryNames.add(entryName)) {
+                                    entryName = if (ext.isNotEmpty()) "${base}_$idx.$ext" else "${base}_$idx"
+                                    idx++
+                                }
+                            }
+                            zos.putNextEntry(ZipEntry(entryName))
                             FileInputStream(file).use { it.copyTo(zos) }
                             zos.closeEntry()
                         }
                     }
                 }
-                Result.success(outputZip)
+                Result.success(targetZip)
             } catch (e: Exception) {
                 Result.failure(e)
             }

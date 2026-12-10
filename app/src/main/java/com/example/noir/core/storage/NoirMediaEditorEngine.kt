@@ -174,12 +174,19 @@ class NoirMediaEditorEngine(private val context: Context) {
     ): Result<File> = withContext(Dispatchers.IO) {
         try {
             if (!outputDir.exists()) outputDir.mkdirs()
-            val ext = when (format) {
-                Bitmap.CompressFormat.PNG -> "png"
-                Bitmap.CompressFormat.WEBP_LOSSY, Bitmap.CompressFormat.WEBP_LOSSLESS -> "webp"
+            val ext = when {
+                format == Bitmap.CompressFormat.PNG -> "png"
+                format == Bitmap.CompressFormat.JPEG -> "jpg"
+                format.name.startsWith("WEBP") -> "webp"
                 else -> "jpg"
             }
-            val file = File(outputDir, "${fileName.substringBeforeLast('.')}.$ext")
+            val baseName = fileName.substringBeforeLast('.')
+            var file = File(outputDir, "$baseName.$ext")
+            var suffix = 1
+            while (file.exists()) {
+                file = File(outputDir, "${baseName}_$suffix.$ext")
+                suffix++
+            }
             BufferedOutputStream(FileOutputStream(file)).use { out ->
                 bitmap.compress(format, quality.coerceIn(50, 100), out)
             }
@@ -238,7 +245,15 @@ class NoirMediaEditorEngine(private val context: Context) {
                 bufferInfo.size = extractor.readSampleData(buffer, 0)
                 if (bufferInfo.size < 0) break
                 bufferInfo.presentationTimeUs = (sampleTime - startUs).coerceAtLeast(0L)
-                bufferInfo.flags = extractor.sampleFlags
+                var codecFlags = 0
+                val sampleFlags = extractor.sampleFlags
+                if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+                    codecFlags = codecFlags or android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME
+                }
+                if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) != 0) {
+                    codecFlags = codecFlags or android.media.MediaCodec.BUFFER_FLAG_PARTIAL_FRAME
+                }
+                bufferInfo.flags = codecFlags
                 val destTrack = trackIndexMap[trackIdx]
                 if (destTrack != null) {
                     muxer.writeSampleData(destTrack, buffer, bufferInfo)
