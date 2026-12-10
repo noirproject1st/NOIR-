@@ -28,7 +28,7 @@ jobs:
           set -euo pipefail
           echo "JAVA_HOME=${JAVA_HOME:-}"
           java -version
-          VERSION_LINE=$(java -version 2>&1 | head -n 1 || true)
+          VERSION_LINE=$(java -version 2>&1 | grep -E 'version "' | head -n 1 || true)
           RAW_VER=$(echo "$VERSION_LINE" | sed -n 's/.*version "\([^"]*\)".*/\1/p')
           if [ -z "$RAW_VER" ]; then
             echo "Error: Could not detect active Java version." >&2
@@ -74,6 +74,26 @@ jobs:
           if [ ! -f "./debug.keystore" ] || [ ! -s "./debug.keystore" ]; then
             echo "Error: Failed to verify ./debug.keystore after creation." >&2
             exit 1
+          fi
+
+      - name: Accept Android SDK licenses
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ -d "$SDK_ROOT" ]; then
+            mkdir -p "$SDK_ROOT/licenses"
+            printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" > "$SDK_ROOT/licenses/android-sdk-license"
+            printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n504667f4c0de7af1a06de9f4b1727b84351f2910\n" > "$SDK_ROOT/licenses/android-sdk-preview-license"
+            SDKMANAGER=""
+            if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+              SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+            elif command -v sdkmanager >/dev/null 2>&1; then
+              SDKMANAGER="$(command -v sdkmanager)"
+            fi
+            if [ -n "$SDKMANAGER" ]; then
+              yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+              "$SDKMANAGER" --install "platforms;android-36.1" "build-tools;36.0.0" || true
+            fi
           fi
 
       - name: Build debug APK
@@ -196,9 +216,9 @@ jobs:
             echo "Release Tag: $RELEASE_TAG"
             echo "Release Title: $RELEASE_TITLE"
             echo "APK Asset Filename: $ASSET_NAME"
-            gh release view "$RELEASE_TAG"
-            RELEASE_URL=$(gh release view "$RELEASE_TAG" --json url -q .url)
-            echo "GitHub Release URL: $RELEASE_URL"
+            gh release view "$RELEASE_TAG" || true
+            RELEASE_URL=$(gh release view "$RELEASE_TAG" --json url -q .url || true)
+            echo "GitHub Release URL: ${RELEASE_URL:-unavailable}"
             {
               echo "### Debug APK Published"
               echo ""
