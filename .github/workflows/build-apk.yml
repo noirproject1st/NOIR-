@@ -82,13 +82,29 @@ jobs:
             exit 1
           fi
 
+      - name: Prepare Android SDK directory permissions
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ -d "$SDK_ROOT" ]; then
+            if [ ! -w "$SDK_ROOT" ] \
+              || { [ -d "$SDK_ROOT/cmdline-tools" ] && [ ! -w "$SDK_ROOT/cmdline-tools" ]; } \
+              || { [ -d "$SDK_ROOT/licenses" ] && [ ! -w "$SDK_ROOT/licenses" ]; } \
+              || { [ -d "$SDK_ROOT/platforms" ] && [ ! -w "$SDK_ROOT/platforms" ]; } \
+              || { [ -d "$SDK_ROOT/build-tools" ] && [ ! -w "$SDK_ROOT/build-tools" ]; }; then
+              if command -v sudo >/dev/null 2>&1; then
+                sudo chown -R "$(id -u):$(id -g)" "$SDK_ROOT"
+              fi
+            fi
+          fi
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
       - name: Accept Android SDK licenses and install required packages
         run: |
           set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "Using SDK_ROOT=${SDK_ROOT:-unset}"
           if [ -z "$SDK_ROOT" ] || [ ! -d "$SDK_ROOT" ]; then
             echo "Error: Android SDK root directory was not configured or does not exist." >&2
@@ -136,23 +152,12 @@ jobs:
           fi
           echo "Detected sdkmanager: $SDKMANAGER"
 
-          set +o pipefail
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
-          LIC_RC=${PIPESTATUS[1]}
-          set -o pipefail
-          if [ "$LIC_RC" -ne 0 ]; then
-            echo "Error: sdkmanager --licenses failed with exit code $LIC_RC." >&2
-            exit "$LIC_RC"
-          fi
-
-          set +o pipefail
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
-          INSTALL_RC=${PIPESTATUS[1]}
-          set -o pipefail
-          if [ "$INSTALL_RC" -ne 0 ]; then
-            echo "Error: sdkmanager --install failed with exit code $INSTALL_RC." >&2
-            exit "$INSTALL_RC"
-          fi
+          printf "y\n%.0s" {1..200} | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          printf "y\n%.0s" {1..200} | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            "platforms;android-36.1" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "platform-tools"
 
           if [ ! -f "$SDK_ROOT/platforms/android-36.1/android.jar" ]; then
             echo "Error: Expected SDK platform android-36.1/android.jar not found in $SDK_ROOT/platforms." >&2
@@ -169,13 +174,18 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
 
       - name: Build debug APK
-        run: >
-          gradle :app:assembleDebug
-          --stacktrace
-          --no-daemon
-          --console=plain
-          -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
-          -Dorg.gradle.workers.max=2
+        run: |
+          set -euo pipefail
+          echo "ANDROID_HOME=${ANDROID_HOME:-}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-}"
+          echo "JAVA_HOME=${JAVA_HOME:-}"
+          gradle --version
+          gradle :app:assembleDebug \
+            --stacktrace \
+            --no-daemon \
+            --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2
 
       - name: Verify APK
         run: |
